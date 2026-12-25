@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>牛记 · MOO FARM</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vp-tw/cjk-web-fonts-fusion-pixel-font@0.0.1/dist/12px/monospaced/index.css">
+<style>
+  :root{
+    --bg:#E6E0CD;
+    --paper:#FFF9E8;
+    --paper-2:#F6EFD9;
+    --ink:#233035;
+    --ink-2:#4C5A5E;
+    --ink-3:#7E8A89;
+    --line:#233035;
+    --line-soft:#C9C0A8;
+    --green:#4C8B5E;
+    --green-dark:#356A45;
+    --red:#C46454;
+    --sea:#3E8FA8;
+    --sand:#F2DCA8;
+    --pixel:"Fusion Pixel 12px Monospaced Simplified Chinese","Fusion Pixel 12px Monospaced Japanese",SimSun,NSimSun,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background-color:var(--bg);
+    background-image:linear-gradient(rgba(35,48,53,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(35,48,53,.045) 1px,transparent 1px);
+    background-size:8px 8px;
+    color:var(--ink);font-family:var(--pixel);font-size:12px;line-height:1.75;
+    -webkit-font-smoothing:none;font-smooth:never;
+    image-rendering:pixelated;
+  }
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:none;background:none}
+  img,canvas{max-width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+  ::selection{background:#F2DCA8;color:var(--ink)}
+
+  /* ---------- CRT / Scanlines ---------- */
+  .crt{
+    position:fixed;inset:0;pointer-events:none;z-index:90;
+    background:repeating-linear-gradient(to bottom,rgba(20,28,30,.10) 0px,rgba(20,28,30,.10) 1px,transparent 1px,transparent 3px);
+    animation:scanDrift 6s linear infinite;
+  }
+  .crt::before{
+    content:"";position:absolute;left:0;right:0;height:110px;
+    background:linear-gradient(to bottom,transparent,rgba(255,255,255,.10),transparent);
+    animation:scanSweep 7s linear infinite;
+  }
+  .crt::after{
+    content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px rgba(20,32,35,.24);
+  }
+  @keyframes scanDrift{from{background-position:0 0}to{background-position:0 9px}}
+  @keyframes scanSweep{from{top:-120px}to{top:100%}}
+  body.crt-off .crt{display:none}
+
+  /* ---------- Shell ---------- */
+  .app{max-width:1180px;margin:0 auto;padding:0 24px 76px;position:relative;z-index:1}
+
+  /* Pixel scene banner */
+  .scene-frame{
+    margin-top:20px;border:2px solid var(--ink);background:#8FC8DC;
+    box-shadow:4px 4px 0 var(--ink);position:relative;overflow:hidden;
+  }
+  .scene-canvas{display:block;width:100%;height:auto}
+  .scene-tag{
+    position:absolute;left:10px;top:8px;background:var(--ink);color:var(--paper);
+    padding:2px 8px;font-size:10px;letter-spacing:.1em;
+  }
+  .scene-tag-r{
+    position:absolute;right:10px;bottom:8px;background:var(--paper);border:2px solid var(--ink);
+    padding:1px 7px;font-size:10px;letter-spacing:.08em;
+  }
+
+  /* Masthead */
+  .masthead{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    padding:20px 0 16px;
+  }
+  .mast-left{display:flex;align-items:center;gap:14px}
+  .seal{
+    width:42px;height:42px;border:2px solid var(--ink);background:var(--paper);
+    box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;flex:none;
+  }
+  .seal-canvas{width:32px;height:32px;display:block}
+  .brand{font-size:28px;font-weight:700;letter-spacing:.16em;line-height:1.1}
+  .brand-sub{font-size:10px;letter-spacing:.14em;color:var(--ink-3);margin-top:3px}
+  .nav{display:flex;gap:6px;flex-wrap:wrap}
+  .nav button{
+    font-size:12px;letter-spacing:.06em;color:var(--ink-2);padding:6px 14px;
+    border:2px solid var(--ink);background:var(--paper);box-shadow:3px 3px 0 var(--ink);transition:transform .1s;
+  }
+  .nav button:hover{background:var(--paper-2)}
+  .nav button.active{background:var(--green);color:#fff}
+  .nav button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .top-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .px-btn{
+    border:2px solid var(--ink);background:var(--paper);color:var(--ink);
+    padding:5px 11px;font-size:11px;letter-spacing:.05em;box-shadow:3px 3px 0 var(--ink);transition:transform .1s;
+  }
+  .px-btn:hover{background:var(--paper-2)}
+  .px-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .px-btn.primary{background:var(--green);color:#fff}
+  .px-btn.primary:hover{background:var(--green-dark)}
+  .px-btn.danger{color:var(--red);border-color:var(--red);box-shadow:3px 3px 0 var(--red)}
+  .px-btn.danger:hover{background:#FCECE7}
+  .px-btn.on{background:var(--sand)}
+
+  /* Banner */
+  .banner{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border:2px solid var(--ink);background:var(--paper);padding:8px 14px;margin-bottom:18px;
+    box-shadow:3px 3px 0 var(--ink);font-size:11px;
+  }
+  .banner button{border:2px solid var(--ink);padding:3px 10px;background:var(--sand);font-size:11px;white-space:nowrap}
+  .banner button:active{transform:translate(1px,1px)}
+
+  /* ---------- Windows ---------- */
+  .view{display:none}
+  .view.active{display:block}
+  .panel{
+    background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);
+    margin-bottom:20px;
+  }
+  .win-bar{
+    background:var(--ink);color:var(--paper);padding:4px 12px;font-size:10px;letter-spacing:.14em;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .win-bar .dots{letter-spacing:.2em}
+  .panel-body{padding:20px 22px}
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .panel-title{font-size:20px;font-weight:700;letter-spacing:.1em;line-height:1.3}
+  .panel-desc{font-size:11px;color:var(--ink-3);margin-top:4px}
+  .month-controls{display:flex;align-items:center;gap:6px}
+  .month-label{font-size:16px;font-weight:700;letter-spacing:.06em;min-width:126px;text-align:center;font-variant-numeric:tabular-nums}
+  .sq-btn{
+    width:28px;height:28px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);
+    display:grid;place-items:center;font-size:15px;box-shadow:2px 2px 0 var(--ink);
+  }
+  .sq-btn:hover{background:var(--sand)}
+  .sq-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+
+  /* Palette / patterns */
+  .palette-bar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    border:2px solid var(--ink);background:var(--paper-2);padding:10px 12px;margin-bottom:16px;
+  }
+  .palette-label{font-size:11px;font-weight:700;letter-spacing:.1em;white-space:nowrap}
+  .palette{display:flex;gap:6px;flex-wrap:wrap}
+  .grade-chip{
+    display:inline-flex;align-items:center;gap:7px;padding:4px 9px 4px 5px;
+    border:2px solid var(--line-soft);background:var(--paper);transition:all .12s;
+  }
+  .grade-chip:hover{border-color:var(--ink)}
+  .grade-chip.active{border-color:var(--ink);box-shadow:2px 2px 0 var(--ink);background:#FFFDF5}
+  .pattern-img{width:22px;height:22px;display:block;border:1px solid var(--ink)}
+  .grade-range{font-size:11px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .grade-chip.active .grade-range{font-weight:700;color:var(--ink)}
+
+  .mode-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .tabs-mini{display:flex}
+  .tabs-mini button{
+    padding:5px 13px;font-size:11px;letter-spacing:.05em;color:var(--ink-2);
+    border:2px solid var(--ink);background:var(--paper);margin-right:-2px;
+  }
+  .tabs-mini button.active{background:var(--ink);color:var(--paper);position:relative;z-index:1}
+  .hint{font-size:11px;color:var(--ink-3)}
+
+  /* Calendar */
+  .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:5px}
+  .weekdays span{font-size:10px;letter-spacing:.12em;color:var(--ink-3);text-align:center;padding:3px 0}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .day-cell{
+    position:relative;min-height:102px;padding:8px 9px;
+    background:var(--paper-2);border:2px solid var(--line-soft);text-align:left;
+    display:flex;flex-direction:column;gap:4px;transition:all .12s;overflow:hidden;
+  }
+  .day-cell:hover{border-color:var(--ink);z-index:2;transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--ink)}
+  .day-cell.outside{opacity:.4}
+  .day-cell.today{box-shadow:inset 0 0 0 2px var(--red)}
+  .day-cell[data-mood]{background:var(--cell-color);border-color:var(--ink)}
+  .day-top{display:flex;align-items:baseline;justify-content:space-between;gap:3px;position:relative;z-index:1}
+  .day-num{font-size:17px;font-weight:700;line-height:1}
+  .day-grade{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+  .day-today{font-size:9px;background:var(--red);color:#fff;padding:0 4px}
+  .day-snippet{
+    font-size:10.5px;line-height:1.5;position:relative;z-index:1;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;
+  }
+  .day-marks{display:flex;gap:3px;margin-top:auto;position:relative;z-index:1}
+  .day-marks i{width:10px;height:3px;display:inline-block;background:rgba(35,48,53,.28)}
+  .day-marks i.on{background:var(--ink)}
+  .cell-pattern{position:absolute;right:4px;bottom:4px;width:12px;height:12px;background-size:contain;opacity:.55;pointer-events:none}
+  .legend{
+    display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-top:16px;padding-top:12px;
+    border-top:2px dotted var(--line-soft);font-size:10px;color:var(--ink-2);
+  }
+  .legend-item{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+  .legend-img{width:14px;height:14px;display:inline-block;border:1px solid var(--ink)}
+
+  /* Heatmap */
+  .heat-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .heat-cell{
+    aspect-ratio:1.55/1;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;
+    border:2px solid var(--line-soft);background:var(--paper-2);text-align:left;position:relative;overflow:hidden;
+    transition:all .12s;
+  }
+  .heat-cell:hover{border-color:var(--ink);z-index:2;transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--ink)}
+  .heat-cell.outside{opacity:.26}
+  .heat-cell[data-mood]{background:var(--cell-color);border-color:var(--ink)}
+  .heat-cell.today{box-shadow:inset 0 0 0 2px var(--red)}
+  .heat-num{font-size:15px;font-weight:700;line-height:1}
+  .heat-bot{display:flex;align-items:baseline;justify-content:space-between}
+  .heat-grade{font-size:11px;font-weight:700;opacity:.65}
+  .heat-score{font-size:14px;font-weight:700}
+  .heat-bar{position:absolute;left:0;bottom:0;height:4px;background:var(--bar-color)}
+
+  .year-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .mini-month{border:2px solid var(--ink);background:var(--paper-2);padding:10px}
+  .mini-title{font-size:11px;font-weight:700;letter-spacing:.06em;margin-bottom:8px;display:flex;justify-content:space-between}
+  .mini-title span:last-child{font-weight:400;color:var(--ink-3)}
+  .mini-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .mini-grid .mh{font-size:8px;text-align:center;color:var(--ink-3);line-height:1.4}
+  .mini-cell{aspect-ratio:1;background:#E7E0CC;border:1px solid rgba(35,48,53,.12)}
+  .mini-cell[data-mood]{background:var(--cell-color);border-color:var(--ink)}
+  .mini-cell:hover{transform:scale(1.3);position:relative;z-index:2;outline:1px solid var(--ink)}
+
+  /* Stats */
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+  .stat-card{background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:14px 16px}
+  .stat-label{font-size:10px;letter-spacing:.1em;color:var(--ink-3)}
+  .stat-value{font-size:28px;font-weight:700;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat-value small{font-size:11px;color:var(--ink-3);margin-left:3px;font-weight:400}
+  .stat-foot{font-size:10px;color:var(--ink-3);margin-top:3px;letter-spacing:.06em}
+
+  .filter-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .filter-chip{
+    display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:2px solid var(--line-soft);
+    font-size:11px;color:var(--ink-2);background:var(--paper);
+  }
+  .filter-chip:hover{border-color:var(--ink)}
+  .filter-chip.active{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+  .filter-chip.active .range{opacity:.8}
+  .filter-chip .range{font-size:10px;color:var(--ink-3)}
+  .filter-chip.active .range{color:var(--sand)}
+  .search-input{
+    margin-left:auto;height:30px;min-width:190px;padding:0 10px;border:2px solid var(--ink);
+    background:var(--paper);font-size:11px;outline:none;
+  }
+  .entry-list{display:flex;flex-direction:column;gap:10px}
+  .entry-card{
+    border:2px solid var(--ink);background:var(--paper);padding:14px 16px;display:flex;gap:14px;
+    box-shadow:3px 3px 0 var(--ink);
+  }
+  .entry-rail{width:6px;flex:none;background:var(--cell-color,#C9C0A8);border:1px solid var(--ink)}
+  .entry-main{flex:1;min-width:0}
+  .entry-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .entry-date{font-size:15px;font-weight:700;letter-spacing:.04em}
+  .entry-week{font-size:10px;color:var(--ink-3)}
+  .entry-grade{font-size:10px;padding:1px 7px;border:1px solid var(--ink);background:var(--cell-color);font-weight:700}
+  .entry-score{font-size:11px;font-weight:700}
+  .entry-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+  .tag-mini{font-size:10px;padding:1px 7px;border:1px solid var(--line-soft);background:var(--paper-2)}
+  .entry-fields{display:flex;flex-direction:column;gap:5px}
+  .entry-line{font-size:11.5px;color:var(--ink-2);display:flex;gap:9px;word-break:break-word}
+  .entry-line b{font-size:10px;color:var(--ink-3);font-weight:700;flex:none;min-width:28px}
+  .entry-actions{display:flex;gap:4px;align-self:flex-start}
+  .mini-act{font-size:10.5px;color:var(--ink-3);padding:2px 6px}
+  .mini-act:hover{color:var(--ink);background:var(--sand)}
+  .empty{border:2px dashed var(--line-soft);padding:36px 20px;text-align:center;color:var(--ink-3);font-size:11px}
+
+  /* Actions / Summary */
+  .action-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+  .action-card{background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:18px 20px}
+  .action-title{font-size:17px;font-weight:700;letter-spacing:.08em;margin-bottom:5px}
+  .action-desc{font-size:11px;color:var(--ink-3);margin-bottom:14px}
+  .period-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .period-chip{padding:4px 12px;border:2px solid var(--line-soft);font-size:11px;color:var(--ink-2);background:var(--paper)}
+  .period-chip:hover{border-color:var(--ink)}
+  .period-chip.active{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+  .period-nav{display:flex;align-items:center;gap:7px;font-size:11px;margin-bottom:14px}
+  .summary-box{border-top:2px dotted var(--line-soft);padding-top:16px}
+  .summary-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .summary-title{font-size:14px;font-weight:700;letter-spacing:.06em}
+  .dist-bar{display:flex;height:10px;background:var(--paper-2);border:1px solid var(--ink);margin:10px 0 8px}
+  .dist-seg{height:100%}
+  .summary-text{white-space:pre-wrap;font-size:11.5px;line-height:1.95;color:var(--ink-2);margin-top:12px}
+  .summary-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+  /* Modal */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(23,35,39,.55);display:none;align-items:center;justify-content:center;
+    padding:16px;z-index:60;
+  }
+  .modal-mask.open{display:flex}
+  .modal{
+    background:var(--paper);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);
+    width:100%;max-width:680px;max-height:92vh;overflow-y:auto;
+  }
+  .modal.small{max-width:470px}
+  .modal .win-bar{padding:6px 12px}
+  .modal-inner{padding:20px 24px 22px}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:2px dotted var(--line-soft)}
+  .modal-date{font-size:20px;font-weight:700;letter-spacing:.06em}
+  .modal-sub{font-size:10.5px;color:var(--ink-3);margin-top:3px}
+  .close-btn{width:28px;height:28px;border:2px solid var(--ink);background:var(--paper);font-size:16px;display:grid;place-items:center;flex:none}
+  .close-btn:hover{background:var(--red);color:#fff}
+
+  .field-block{margin-bottom:20px}
+  .field-label{font-size:10px;letter-spacing:.1em;color:var(--ink-2);font-weight:700;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center}
+  .field-label em{font-style:normal;font-weight:400;letter-spacing:0;color:var(--ink-3);font-size:10.5px}
+  .editor-grades{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .editor-grade{
+    border:2px solid var(--line-soft);background:var(--paper);padding:8px 2px 6px;
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+  }
+  .editor-grade:hover{border-color:var(--ink)}
+  .editor-grade.active{border-color:var(--ink);box-shadow:2px 2px 0 var(--ink);background:#FFFDF5}
+  .editor-grade .nm{font-size:14px;font-weight:700}
+  .editor-grade .rg{font-size:9.5px;color:var(--ink-3)}
+
+  .score-wrap{display:flex;align-items:center;gap:14px}
+  .score-row{display:flex;gap:3px;flex:1}
+  .score-btn{
+    flex:1;height:34px;border:2px solid var(--line-soft);background:var(--paper);font-size:12px;font-weight:700;
+    font-variant-numeric:tabular-nums;
+  }
+  .score-btn:hover{border-color:var(--ink)}
+  .score-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .milk-box{
+    width:42px;flex:none;border:2px solid var(--ink);background:var(--paper-2);
+    display:grid;place-items:center;padding:2px;
+  }
+  .milk-canvas{width:24px;height:36px;display:block}
+  .score-readout{display:flex;align-items:baseline;justify-content:space-between;margin-top:8px;font-size:10px;color:var(--ink-3)}
+  .score-readout b{font-size:20px;color:var(--ink);font-weight:700}
+
+  .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .tag-btn{padding:4px 11px;border:2px solid var(--line-soft);background:var(--paper);font-size:11px;color:var(--ink-2)}
+  .tag-btn:hover{border-color:var(--ink)}
+  .tag-btn.active{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+  .textarea-field{margin-bottom:13px}
+  .textarea-field label{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:5px}
+  .textarea-field textarea{
+    width:100%;min-height:72px;resize:vertical;border:2px solid var(--ink);background:var(--paper-2);
+    padding:8px 10px;font-size:11.5px;line-height:1.75;outline:none;
+  }
+  .textarea-field textarea:focus{background:#FFFDF5;box-shadow:inset 0 0 0 1px var(--green)}
+  .textarea-field textarea::placeholder{color:#A49B84}
+  .modal-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;border-top:2px dotted var(--line-soft);flex-wrap:wrap;margin-top:6px}
+  .modal-foot-right{display:flex;gap:8px;flex-wrap:wrap}
+
+  .scope-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px}
+  .share-preview{
+    width:100%;min-height:215px;max-height:310px;border:2px solid var(--ink);background:var(--paper-2);
+    padding:11px;font-size:11px;line-height:1.8;resize:vertical;outline:none;
+  }
+  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:2px dotted var(--line-soft)}
+  .setting-row:last-of-type{border-bottom:none}
+  .setting-row div b{display:block;font-size:12px;font-weight:700}
+  .setting-row div span{font-size:10.5px;color:var(--ink-3)}
+
+  .toast{
+    position:fixed;left:50%;bottom:38px;transform:translate(-50%,10px);background:var(--ink);color:var(--paper);
+    border:2px solid var(--paper);padding:7px 16px;font-size:11px;letter-spacing:.06em;
+    opacity:0;pointer-events:none;transition:all .2s;z-index:100;box-shadow:3px 3px 0 rgba(35,48,53,.4);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .hidden{display:none !important}
+  footer{margin-top:8px;border-top:2px solid var(--ink);padding-top:12px;text-align:center;font-size:10px;letter-spacing:.1em;color:var(--ink-3)}
+  .dosbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--ink);color:var(--sand);
+    font-size:10px;letter-spacing:.08em;padding:3px 12px;display:flex;justify-content:space-between;gap:10px;
+  }
+  .dosbar span:last-child{color:#9FD0D8}
+
+  @media(max-width:900px){
+    .stat-grid{grid-template-columns:repeat(2,1fr)}
+    .year-grid{grid-template-columns:repeat(3,1fr)}
+    .action-grid{grid-template-columns:1fr}
+  }
+  @media(max-width:640px){
+    .app{padding:0 12px 64px}
+    .scene-frame{margin-top:12px}
+    .masthead{padding:14px 0 12px;gap:12px}
+    .nav{order:3;width:100%}
+    .nav button{flex:1;padding:5px 4px;font-size:11px}
+    .panel-body{padding:14px 12px}
+    .day-cell{min-height:72px;padding:5px;border-width:2px}
+    .day-num{font-size:14px}
+    .day-snippet,.cell-pattern{display:none}
+    .cal-grid,.weekdays{gap:3px}
+    .heat-grid{gap:3px}
+    .heat-cell{min-height:54px;aspect-ratio:auto;padding:5px;border-width:2px}
+    .heat-num{font-size:13px}
+    .year-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+    .editor-grades{grid-template-columns:repeat(5,1fr)}
+    .score-btn{height:30px;font-size:11px}
+    .search-input{margin-left:0;width:100%}
+    .modal-inner{padding:16px 14px}
+    .entry-card{padding:11px;gap:10px}
+    .entry-actions{position:absolute;right:10px;bottom:6px}
+    .dosbar{font-size:9px}
+  }
+</style>
+</head>
+<body>
+<div class="crt" id="crtOverlay"></div>
+
+<div class="app">
+  <div class="scene-frame">
+    <canvas id="sceneCanvas" width="240" height="44" class="scene-canvas"></canvas>
+    <div class="scene-tag">NIUJI ISLAND / DAY 01</div>
+    <div class="scene-tag-r">MOO FARM</div>
+  </div>
+
+  <header class="masthead">
+    <div class="mast-left">
+      <div class="seal"><canvas id="sealCanvas" width="16" height="16" class="seal-canvas"></canvas></div>
+      <div>
+        <h1 class="brand">牛记</h1>
+        <div class="brand-sub">NIUJI.EXE / MOOD ARCHIVE</div>
+      </div>
+    </div>
+    <nav class="nav" id="mainNav">
+      <button data-view="calendar" class="active">月历</button>
+      <button data-view="heatmap">热力图</button>
+      <button data-view="stats">记录与统计</button>
+    </nav>
+    <div class="top-actions">
+      <button class="px-btn" id="btnToday">今天</button>
+      <button class="px-btn" id="btnCrt">CRT ON</button>
+      <button class="px-btn" id="btnSettings">备份</button>
+    </div>
+  </header>
+
+  <div class="banner hidden" id="demoBanner">
+    <span>当前为示例记录，供预览色彩与统计效果。可清空后开始记录。</span>
+    <button id="btnClearDemo">清空示例</button>
+  </div>
+
+  <main>
+    <!-- ========== 月历 ========== -->
+    <section class="view active" id="view-calendar">
+      <div class="panel">
+        <div class="win-bar"><span>01 / CALENDAR.EXE</span><span class="dots">■ ■ ■</span></div>
+        <div class="panel-body">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">月历</div>
+              <div class="panel-desc">按 1–5 级标记牛纹色块，5 分最深、1 分最浅；点开日期填写梦、感受与事件。</div>
+            </div>
+            <div class="month-controls">
+              <button class="sq-btn" data-cal-nav="-1" aria-label="上个月">‹</button>
+              <div class="month-label" id="calMonthLabel"></div>
+              <button class="sq-btn" data-cal-nav="1" aria-label="下个月">›</button>
+            </div>
+          </div>
+
+          <div class="palette-bar">
+            <span class="palette-label">牛纹等级</span>
+            <div class="palette" id="palette"></div>
+          </div>
+
+          <div class="mode-row">
+            <div class="tabs-mini" id="modeSwitch">
+              <button data-mode="edit" class="active">填写记录</button>
+              <button data-mode="paint">快速标记</button>
+            </div>
+            <span class="hint" id="modeHint">点选日期，打开当日记录</span>
+          </div>
+
+          <div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="legend" id="calLegend"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 热力图 ========== -->
+    <section class="view" id="view-heatmap">
+      <div class="panel">
+        <div class="win-bar"><span>02 / HEATMAP.EXE</span><span class="dots">■ ■ ■</span></div>
+        <div class="panel-body">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">情绪热力图</div>
+              <div class="panel-desc">以月份与全年为单位查看色块分布，点击色块可编辑当日记录。</div>
+            </div>
+            <div class="month-controls">
+              <button class="sq-btn" data-heat-nav="-1" aria-label="上个月">‹</button>
+              <div class="month-label" id="heatMonthLabel"></div>
+              <button class="sq-btn" data-heat-nav="1" aria-label="下个月">›</button>
+            </div>
+          </div>
+          <div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="heat-grid" id="heatGrid"></div>
+          <div class="legend" id="heatLegend"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="win-bar"><span>YEAR OVERVIEW / 12 MONTHS</span><span class="dots">■ ■ ■</span></div>
+        <div class="panel-body">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">全年色块</div>
+              <div class="panel-desc">十二个月的记录密度与等级一览。</div>
+            </div>
+            <div class="month-controls">
+              <button class="sq-btn" data-year-nav="-1" aria-label="上一年">‹</button>
+              <div class="month-label" id="yearLabel"></div>
+              <button class="sq-btn" data-year-nav="1" aria-label="下一年">›</button>
+            </div>
+          </div>
+          <div class="year-grid" id="yearGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 统计 ========== -->
+    <section class="view" id="view-stats">
+      <div class="stat-grid" id="statCards"></div>
+
+      <div class="panel">
+        <div class="win-bar"><span>03 / ARCHIVE.EXE</span><span class="dots">■ ■ ■</span></div>
+        <div class="panel-body">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">全部记录</div>
+              <div class="panel-desc">按心情等级筛选，查看同一等级下的全部填写内容。</div>
+            </div>
+            <span class="panel-desc" id="filterCount"></span>
+          </div>
+          <div class="filter-bar" id="filterBar"></div>
+          <div class="entry-list" id="entryList"></div>
+        </div>
+      </div>
+
+      <div class="action-grid">
+        <div class="action-card">
+          <div class="win-bar"><span>SHARE.EXE</span><span class="dots">■ ■</span></div>
+          <div class="panel-body">
+            <div class="action-title">分享记录</div>
+            <div class="action-desc">导出为纯文本，或生成一张像素风图片卡片。</div>
+            <button class="px-btn primary" id="btnShare">生成分享内容</button>
+          </div>
+        </div>
+        <div class="action-card">
+          <div class="win-bar"><span>SUMMARY.EXE</span><span class="dots">■ ■</span></div>
+          <div class="panel-body">
+            <div class="action-title">周期总结</div>
+            <div class="action-desc">汇总周、月、季度或年的记录数量、分值分布与文字内容。</div>
+            <button class="px-btn primary" id="btnFocusSummary">查看总结</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="summaryPanel">
+        <div class="win-bar"><span>PERIOD REPORT</span><span class="dots">■ ■ ■</span></div>
+        <div class="panel-body">
+          <div class="panel-title" style="margin-bottom:14px">心情小结</div>
+          <div class="period-row" id="periodTypes">
+            <button class="period-chip" data-type="week">周</button>
+            <button class="period-chip active" data-type="month">月</button>
+            <button class="period-chip" data-type="quarter">季度</button>
+            <button class="period-chip" data-type="year">年</button>
+          </div>
+          <div class="period-nav">
+            <button class="sq-btn" id="sumPrev" aria-label="上一周期">‹</button>
+            <span id="sumRangeLabel"></span>
+            <button class="sq-btn" id="sumNext" aria-label="下一周期">›</button>
+            <button class="px-btn" id="sumNow" style="margin-left:6px">回到当前</button>
+          </div>
+          <div class="summary-box" id="summaryBox"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>牛记 · 数据保存在本机浏览器，仅自己可见</footer>
+</div>
+
+<div class="dosbar">
+  <span id="dosInfo">NIUJI.EXE  |  MEM 640K  |  RECORDS 0</span>
+  <span id="dosClock">CRT: ON</span>
+</div>
+
+<!-- ========== 日期编辑 ========== -->
+<div class="modal-mask" id="editorMask" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="win-bar"><span>NEW RECORD / 牛记</span><span class="dots">■ ■ ■</span></div>
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="modal-date" id="edDateTitle"></div>
+          <div class="modal-sub" id="edDateSub"></div>
+        </div>
+        <button class="close-btn" data-close="editorMask" aria-label="关闭">×</button>
+      </div>
+
+      <div class="field-block">
+        <div class="field-label"><span>心情等级 / 牛纹</span><em>1–5 级对应 5–1 分</em></div>
+        <div class="editor-grades" id="edGrades"></div>
+      </div>
+
+      <div class="field-block">
+        <div class="field-label"><span>心情分值 / 牛奶液位</span><em>点选数字，也可手动覆盖等级</em></div>
+        <div class="score-wrap">
+          <div class="score-row" id="edScores"></div>
+          <div class="milk-box"><canvas id="milkCanvas" width="12" height="18" class="milk-canvas"></canvas></div>
+        </div>
+        <div class="score-readout"><span>1 — 5</span><b id="edScoreVal">3 / 5</b></div>
+      </div>
+
+      <div class="field-block">
+        <div class="field-label"><span>感受词（最多 5 项）</span><em id="edTagCount">0 / 5</em></div>
+        <div class="tags" id="edTags"></div>
+      </div>
+
+      <div class="textarea-field">
+        <label for="edDream">前一天做的梦</label>
+        <textarea id="edDream" placeholder="记录梦境内容…"></textarea>
+      </div>
+      <div class="textarea-field">
+        <label for="edFeeling">每日心情 / 感受</label>
+        <textarea id="edFeeling" placeholder="记录当天的感受…"></textarea>
+      </div>
+      <div class="textarea-field">
+        <label for="edEvent">发生的重要事件</label>
+        <textarea id="edEvent" placeholder="记录当天发生的事…"></textarea>
+      </div>
+
+      <div class="modal-foot">
+        <button class="px-btn danger" id="edDelete">删除本日记录</button>
+        <div class="modal-foot-right">
+          <button class="px-btn" data-close="editorMask">取消</button>
+          <button class="px-btn primary" id="edConfirm">Confirm · 保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 分享 ========== -->
+<div class="modal-mask" id="shareMask" role="dialog" aria-modal="true">
+  <div class="modal small">
+    <div class="win-bar"><span>SHARE.EXE</span><span class="dots">■ ■</span></div>
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="modal-date">分享记录</div>
+          <div class="modal-sub">选择范围后复制文本或下载图片卡片</div>
+        </div>
+        <button class="close-btn" data-close="shareMask" aria-label="关闭">×</button>
+      </div>
+      <div class="field-label"><span>范围</span></div>
+      <div class="scope-row" id="shareScopes">
+        <button class="period-chip active" data-scope="all">全部</button>
+        <button class="period-chip" data-scope="month">本月</button>
+        <button class="period-chip" data-scope="week">本周</button>
+        <button class="period-chip" data-scope="filtered">当前筛选</button>
+      </div>
+      <textarea class="share-preview" id="shareText" readonly></textarea>
+      <div class="summary-actions">
+        <button class="px-btn primary" id="btnCopyShare">复制文本</button>
+        <button class="px-btn" id="btnShareImage">下载图片卡片</button>
+        <button class="px-btn" id="btnNativeShare" style="display:none">系统分享</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 备份 ========== -->
+<div class="modal-mask" id="settingsMask" role="dialog" aria-modal="true">
+  <div class="modal small">
+    <div class="win-bar"><span>SYSTEM / BACKUP</span><span class="dots">■ ■</span></div>
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="modal-date">数据与备份</div>
+          <div class="modal-sub">记录仅存于本机浏览器，换设备前请导出备份</div>
+        </div>
+        <button class="close-btn" data-close="settingsMask" aria-label="关闭">×</button>
+      </div>
+      <div class="setting-row">
+        <div><b>导出备份</b><span>下载全部记录为 JSON 文件</span></div>
+        <button class="px-btn" id="btnExport">导出</button>
+      </div>
+      <div class="setting-row">
+        <div><b>导入备份</b><span>从 JSON 文件恢复记录</span></div>
+        <button class="px-btn" id="btnImport">选择文件</button>
+      </div>
+      <div class="setting-row">
+        <div><b>加载示例数据</b><span>仅在记录为空时可用</span></div>
+        <button class="px-btn" id="btnLoadDemo">加载</button>
+      </div>
+      <div class="setting-row">
+        <div><b>清空全部记录</b><span>不可撤销，请先导出备份</span></div>
+        <button class="px-btn danger" id="btnClearAll">清空</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------- Constants ---------------- */
+  const STORE_KEY='moo-farm-v3';
+  const LEGACY_KEYS=['niuji-mood-v2','mood-garden-v1'];
+  const CRT_KEY='niuji-crt';
+  // 同一色系（鼠尾草薄荷绿）的五级深浅：等级 1 = 5 分（最深、花纹最密），等级 5 = 1 分（最浅、花纹最疏）
+  const MOODS=[
+    {key:'g1',grade:1,color:'#6FA486',deep:'#4F8165',min:5,max:5,pattern:[
+      '..KKKKKK..','.KKKKKKKK.','.KKKKKKKK.','.KKKKKKKK.','..KKKKKK..','..........','.KK....KK.','.KK....KK.','..........','..........']},
+    {key:'g2',grade:2,color:'#93BEA1',deep:'#6FA486',min:4,max:4,pattern:[
+      '.KKKK.....','.KKKKKK...','.KKKKK....','..........','......KK..','.....KKKK.','.....KKKK.','..........','..KK......','..KKK.....']},
+    {key:'g3',grade:3,color:'#B8D5BB',deep:'#93BEA1',min:3,max:3,pattern:[
+      'KK........','KKK.......','.KKK......','...KKK....','....KKK...','.....KKK..','......KKK.','.......KKK','........KK','..........']},
+    {key:'g4',grade:4,color:'#D6E7D5',deep:'#B8D5BB',min:2,max:2,pattern:[
+      '.KK.......','.KK.....KK','........KK','....KK....','....KK....','..........','KK.....KK.','KK.....KK.','..........','......KK..']},
+    {key:'g5',grade:5,color:'#EBF2E8',deep:'#D6E7D5',min:1,max:1,pattern:[
+      '..........','.KK....KK.','.KK....KK.','..........','....KK....','....KK....','..........','..........','.KK....KK.','..........']}
+  ];
+  const MOOD_MAP=Object.fromEntries(MOODS.map(m=>[m.key,m]));
+  const TAGS=['焦虑','平静','元气','疲惫','感恩','有压力','有希望','孤单','有动力','安心','不知所措','有灵感','挫败','满足'];
+  const WEEKDAYS_CN=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  const WEEKDAYS_SHORT=['一','二','三','四','五','六','日'];
+
+  /* ---------------- Pixel Art Engine ---------------- */
+  const PAL={
+    K:'#233035', W:'#FFFDF5', w:'#E6E0CF', S:'#F2C2B2', s:'#D69280',
+    B:'#4A3A32', b:'#7A5842', H:'#F0E0B8', P:'#EBB6C1',
+    G:'#5AA663', g:'#3B7A49', T:'#8B5B3C', t:'#68412B', C:'#9E6B42',
+    A:'#F2DCA8', a:'#DFC287', U:'#3E8FA8', u:'#2E718A', V:'#BDE6E8',
+    Y:'#F2C85C', R:'#C46454', M:'#5C9BC8', L:'#A8D8E8'
+  };
+  const COW_FACE=[
+    '................',
+    '...KK......KK...',
+    '..KHHK....KHHK..',
+    '..KHHKKKKKKHHK..',
+    '.KKWWWWWWWWWWKK.',
+    'KWWWWWWWWWWWWWWK',
+    'KWBBWWWWWWWWBBWK',
+    'KWBBWKWWWWKWBBWK',
+    'KWWWWWWWWWWWWWWK',
+    'KWWSSSSSSSSSSWWK',
+    'KWWSSKSSSSKSSWWK',
+    '.KWWSSssssSSWWK.',
+    '..KKWWWWWWWWKK..',
+    '....KKKKKKKK....',
+    '................',
+    '................'
+  ];
+  const COW_BODY=[
+    '.....KK....K...............',
+    '....KHHK..KHHK.............',
+    '....KHHKKKKHHK.............',
+    '...KKWWWWWWWWKK............',
+    '..KWWWWWWWWWWWWK...........',
+    '..KWBBWWKWWWKWBBWK.........',
+    '..KWSSSSSSSSSSWWKKKKKKKKK..',
+    '...KSSssSSSSWWWWWWWWWWWWWK.',
+    '....KKWWWWWWWWWWWWWWWWWWWWK',
+    '.....KWWWWBBBWWWWWWWWWWWWWK',
+    '.....KWWWWBBBWWWWBBBWWWWWWK',
+    '.....KWWWWWWWWWWWBBBWWWWWWK',
+    '.....KWWWWWPPWWWWWWWWWWWWWK',
+    '.....KWWWWWPPWWWWWWWWWWKK..',
+    '.....KKKKKKKKKKKKKKKKKKKK..',
+    '......KWK...KWK...KWK.KWK..',
+    '......KWK...KWK...KWK.KWK..',
+    '......KKK...KKK...KKK.KKK..'
+  ];
+  const MILK_BOTTLE=[
+    '....KKKK....',
+    '...KRRRRK...',
+    '...KKRRKK...',
+    '....KWWK....',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KMMMMK...',
+    '...KMLLMK...',
+    '...KMLLMK...',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KWWWWK...',
+    '...KKKKKK...'
+  ];
+  const PALM_TREE=[
+    '....GGGGGG......',
+    '..GGGGGGGGGG....',
+    '.GGgGGGGGGgGG...',
+    '..GGgGGGGgGG....',
+    '....GGGGGG......',
+    '...GG.CC.GG.....',
+    '...G.......G....',
+    '.........TT.....',
+    '........TTT.....',
+    '........TtT.....',
+    '.......TTT......',
+    '.......TtT......',
+    '......TTT.......',
+    '......TtT.......',
+    '.....TTT........',
+    '.....TtT........',
+    '....TTT.........',
+    '....TtT.........',
+    '...TTT..........',
+    '...TTT..........',
+    '..TTTTT.........'
+  ];
+
+  function drawSprite(ctx,rows,x,y,scale,palette){
+    for(let ry=0;ry<rows.length;ry++){
+      const row=rows[ry];
+      for(let rx=0;rx<row.length;rx++){
+        const col=(palette||PAL)[row[rx]];
+        if(col){ ctx.fillStyle=col; ctx.fillRect(x+rx*scale,y+ry*scale,scale,scale); }
+      }
+    }
+  }
+  function px(ctx,x,y,w,h,col){ ctx.fillStyle=col; ctx.fillRect(x|0,y|0,w|0,h|0); }
+
+  function drawScene(frame){
+    const c=$('sceneCanvas'),ctx=c.getContext('2d');
+    const W=240,H=44;
+    // Sky bands
+    px(ctx,0,0,W,22,'#A8D8E8');
+    px(ctx,0,0,W,7,'#8FC8DC');
+    px(ctx,0,22,W,6,'#7BB9CC');
+    // Pixel sun
+    px(ctx,20,5,8,8,'#F6DE93'); px(ctx,19,6,10,6,'#F6DE93'); px(ctx,21,4,6,10,'#F6DE93');
+    px(ctx,22,6,4,4,'#FFF1C0');
+    // Clouds (drift +1px per frame)
+    const dx=frame?2:0;
+    px(ctx,56+dx,5,14,3,'#FFFDF5'); px(ctx,59+dx,3,8,2,'#FFFDF5');
+    px(ctx,138-dx,8,18,3,'#FFFDF5'); px(ctx,142-dx,6,10,2,'#FFFDF5');
+    px(ctx,192+dx,4,12,3,'#FFFDF5');
+    // Sea
+    px(ctx,0,28,W,16,'#3E8FA8');
+    px(ctx,0,32,W,12,'#2E718A');
+    for(let i=0;i<W;i+=16){
+      px(ctx,i+(frame?3:0),29,7,1,'#BDE6E8');
+      px(ctx,i+8-(frame?2:0),36,9,1,'#7BB9CC');
+      px(ctx,i+4+(frame?1:0),41,6,1,'#5AA5BE');
+    }
+    // Island sand mound (pixel ellipse)
+    for(let y=22;y<38;y++){
+      const t=(y-22)/16;
+      const half=Math.round(78*Math.sqrt(Math.max(0,1-Math.pow((t-0.35)/0.72,2))));
+      if(half>0){ px(ctx,120-half,y,half*2,1,t>0.62?'#DFC287':'#F2DCA8'); }
+    }
+    // Grass top
+    px(ctx,64,23,110,3,'#5AA663');
+    px(ctx,70,22,98,2,'#6FBB73');
+    px(ctx,84,26,78,2,'#3B7A49');
+    // Pixel fence
+    for(let x=46;x<=72;x+=8){ px(ctx,x,25,2,7,'#8B5B3C'); }
+    px(ctx,46,27,28,1,'#A9754C'); px(ctx,46,29,28,1,'#A9754C');
+    // Palm tree right
+    drawSprite(ctx,PALM_TREE,178,3,1,PAL);
+    // Small palm left
+    drawSprite(ctx,PALM_TREE,28,11,1,PAL);
+    // Cow on grass
+    drawSprite(ctx,COW_BODY,76,10,1,PAL);
+    if(frame){ // blink + tail flick
+      px(ctx,83,16,2,1,'#FFFDF5'); px(ctx,83,17,1,1,'#233035');
+      px(ctx,103,24,2,2,'#4A3A32');
+    }
+    // Milk bottle near cow
+    drawSprite(ctx,MILK_BOTTLE,60,23,1,PAL);
+    // Flowers / grass tufts
+    [[96,27],[132,26],[156,28],[116,29]].forEach(([x,y],i)=>{
+      px(ctx,x,y,1,2,'#3B7A49');
+      px(ctx,x-1,y-1,3,1,i%2?'#FFFDF5':'#F2C85C');
+      px(ctx,x,y-2,1,1,i%2?'#E8A9B8':'#FFFDF5');
+    });
+    // Water shadow under island
+    px(ctx,52,38,136,1,'#2E718A');
+  }
+
+  function patternDataURL(m){
+    const c=document.createElement('canvas'); c.width=10; c.height=10;
+    const ctx=c.getContext('2d');
+    px(ctx,0,0,10,10,m.color);
+    m.pattern.forEach((row,y)=>{
+      for(let x=0;x<row.length;x++){
+        if(row[x]==='K'){ px(ctx,x,y,1,1,'#233035'); }
+      }
+    });
+    px(ctx,0,0,10,1,'#233035'); px(ctx,0,9,10,1,'#233035');
+    px(ctx,0,0,1,10,'#233035'); px(ctx,9,0,1,10,'#233035');
+    return c.toDataURL();
+  }
+  const PATTERN_URL={};
+  function drawMilk(level){
+    const c=$('milkCanvas'),ctx=c.getContext('2d');
+    ctx.clearRect(0,0,12,18);
+    const empty=['....KKKK....','...KRRRRK...','...KKRRKK...','....KWWK....',
+      '...KWWWWK...','...KWWWWK...','...KWWWWK...','...KWWWWK...',
+      '...KMMMMK...','...KMLLMK...','...KMLLMK...','...KWWWWK...',
+      '...KWWWWK...','...KWWWWK...','...KWWWWK...','...KKKKKK...'];
+    // Fill height from bottom (rows 15 down to 4) according to level
+    const fillRows=Math.round(level/5*11);
+    empty.forEach((row,y)=>{
+      for(let x=0;x<row.length;x++){
+        const ch=row[x];
+        if(ch==='.') continue;
+        let col=PAL[ch];
+        if(ch==='W' && y>=5 && y<=14){
+          const fromBottom=15-y;
+          col=fromBottom<=fillRows?'#FFFDF5':'#DCE7E8';
+        }
+        px(ctx,x,y,1,1,col);
+      }
+    });
+  }
+
+  /* ---------------- Helpers ---------------- */
+  const $=id=>document.getElementById(id);
+  const pad=n=>String(n).padStart(2,'0');
+  const gradeStr=n=>String(n).padStart(2,'0');
+  const keyOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const parseKey=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+  const fmtCN=d=>`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const today=new Date(); today.setHours(0,0,0,0);
+  const TODAY_KEY=keyOf(today);
+
+  function monthGrid(year,month){
+    const first=new Date(year,month,1);
+    const offset=(first.getDay()+6)%7;
+    const start=new Date(year,month,1-offset);
+    const lastDay=new Date(year,month+1,0).getDate();
+    const count=Math.ceil((offset+lastDay)/7)*7;
+    return Array.from({length:count},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));
+  }
+  function moodForLevel(level){
+    const lv=Math.max(1,Math.min(5,Math.round(level)));
+    return MOODS[5-lv];
+  }
+  function rangeLabel(m){ return m.min===m.max?`${m.min} 分`:`${m.min}–${m.max} 分`; }
+  function toast(msg){
+    const el=$('toast'); el.textContent=msg; el.classList.add('show');
+    clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),2100);
+  }
+  function copyText(text){
+    if(navigator.clipboard&&window.isSecureContext) return navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text){
+    const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{document.execCommand('copy');toast('已复制到剪贴板');}catch(e){toast('复制失败，请手动选择文本');}
+    document.body.removeChild(ta);
+  }
+  function downloadBlob(blob,name){
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function updateDosBar(){
+    $('dosInfo').textContent=`NIUJI.EXE  |  MEM 640K  |  RECORDS ${Object.keys(records).length}`;
+    const on=!document.body.classList.contains('crt-off');
+    $('dosClock').textContent=`CRT: ${on?'ON':'OFF'}  |  ISLAND 01`;
+    $('btnCrt').textContent=on?'CRT ON':'CRT OFF';
+    $('btnCrt').classList.toggle('on',on);
+  }
+
+  /* ---------------- State & Storage ---------------- */
+  let records={};
+  let state={
+    view:'calendar',
+    calYear:today.getFullYear(),calMonth:today.getMonth(),
+    heatYear:today.getFullYear(),heatMonth:today.getMonth(),
+    viewYear:today.getFullYear(),
+    brush:'g3',mode:'edit',
+    filterMood:'all',search:'',
+    summaryType:'month',summaryAnchor:new Date(today),
+    shareScope:'all',
+    editor:null,autoColor:true
+  };
+
+  function normalize(raw,legacy){
+    if(!raw||typeof raw!=='object') return {};
+    const out={};
+    Object.entries(raw).forEach(([k,v])=>{
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||typeof v!=='object') return;
+      const rec={...v,date:k};
+      let lv=typeof rec.level==='number'?rec.level:3;
+      if(legacy) lv=lv/2; // 旧版 1–10 分折算为 1–5 分
+      rec.level=Math.max(1,Math.min(5,Math.round(lv)));
+      rec.mood=moodForLevel(rec.level).key;
+      delete rec.face;
+      if(!Array.isArray(rec.tags)) rec.tags=[];
+      out[k]=rec;
+    });
+    return out;
+  }
+  function load(){
+    try{
+      const raw=localStorage.getItem(STORE_KEY);
+      if(raw){
+        const parsed=JSON.parse(raw);
+        records=normalize(parsed&&typeof parsed==='object'?(parsed.records||parsed):{},false);
+        save();
+      }else{
+        let migrated=false;
+        for(const key of LEGACY_KEYS){
+          const lr=localStorage.getItem(key);
+          if(!lr) continue;
+          const parsed=JSON.parse(lr);
+          const incoming=normalize(parsed&&typeof parsed==='object'?(parsed.records||parsed):{},true);
+          if(Object.keys(incoming).length){ records=incoming; save(); migrated=true; break; }
+        }
+        if(!migrated) seedDemo();
+      }
+      const crt=localStorage.getItem(CRT_KEY);
+      if(crt==='off') document.body.classList.add('crt-off');
+    }catch(e){ records={}; toast('本地数据读取异常，已载入空白记录'); }
+  }
+  function save(){
+    try{ localStorage.setItem(STORE_KEY,JSON.stringify({records,version:4})); }
+    catch(e){ toast('保存失败：浏览器存储空间不足'); }
+    updateBanner(); updateDosBar();
+  }
+  function hasDemo(){ return Object.values(records).some(r=>r&&r.demo); }
+  function updateBanner(){ $('demoBanner').classList.toggle('hidden',!hasDemo()); }
+
+  function seedDemo(){
+    const base=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+    const samples=[
+      [-16,3,['平静','安心'],'在一间铺满阳光的旧书店里，翻到一本写满星星的书。','午后慢慢喝了一杯茶，什么事都不做，也觉得很踏实。','整理好了书桌上堆了很久的杂物。'],
+      [-14,5,['感恩','有动力'],'和朋友在海边奔跑，浪花是淡粉色的。','见到许久没见的老朋友，聊到很晚。','和朋友吃了一顿晚饭。'],
+      [-12,2,['疲惫','有压力'],'梦里的电梯一直往下掉，醒时有点恍惚。','有点累，允许自己早点休息。','连续开了三个会，下班直接回家。'],
+      [-10,4,['有灵感','满足'],'坐在一辆开往春天的慢车上。','傍晚的云很好看，记下了几个细节。','写下一个新想法，买了喜欢的花。'],
+      [-8,4,['安心','感恩'],'梦到小时候的院子，廊下晒着被子。','想起一些被照顾的瞬间。','给家里打了一个长长的电话。'],
+      [-6,1,['孤单','焦虑'],'下着很大的雨，一个人站在站台。','情绪偏低，安静待了一天。','一个原定计划临时取消。'],
+      [-5,3,['平静'],'梦的内容记不清了，只记得很安静。','煮了热汤，好好睡了一觉。','散步半小时，看了落日。'],
+      [-4,4,['有动力','满足'],'在一片绿色的草地上野餐。','精力恢复，做事有节奏感。','完成了一项拖了很久的任务。'],
+      [-3,5,['元气','感恩','有动力'],'收到了一束会发光的花。','今天状态很好，想把细节都记下来。','收到一个好消息，和朋友吃了甜点。'],
+      [-2,4,['满足','安心'],'和猫窝在窗边晒太阳。','平平淡淡却很满足。','做了晚饭，看了一部电影。'],
+      [-1,4,['感恩','安心'],'梦见一封写给未来自己的信。','谢谢这一周努力的自己。','把本周的小事整理进笔记。'],
+      [0,4,['有希望','平静'],'清晨窗台上落了一只小鸟，轻轻唱了两声。','带着一点期待，想把日子过得慢一些。','泡了热可可，写下这份记录。']
+    ];
+    samples.forEach(([delta,level,tags,dream,feeling,event])=>{
+      const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+delta);
+      records[keyOf(d)]={date:keyOf(d),mood:moodForLevel(level).key,level,tags,dream,feeling,event,demo:true,updatedAt:new Date().toISOString()};
+    });
+    save();
+  }
+
+  /* ---------------- Palette / Legend ---------------- */
+  function renderPalette(){
+    $('palette').innerHTML=MOODS.map(m=>`
+      <button class="grade-chip ${state.brush===m.key?'active':''}" data-brush="${m.key}"
+        title="等级 ${gradeStr(m.grade)} · ${rangeLabel(m)}">
+        <img class="pattern-img" src="${PATTERN_URL[m.key]}" alt="">
+        <span class="grade-range">${gradeStr(m.grade)} · ${m.min}分</span>
+      </button>`).join('');
+  }
+  function renderLegend(target,countId){
+    $(target).innerHTML=`<span>牛纹等级 / 分值（5 分最深）</span>`+MOODS.map(m=>`
+      <span class="legend-item"><img class="legend-img" src="${PATTERN_URL[m.key]}" alt="">${gradeStr(m.grade)}·${m.min}分</span>
+    `).join('')+`<span style="margin-left:auto" id="${countId}"></span>`;
+  }
+  function monthCountStr(year,month){
+    const prefix=`${year}-${pad(month+1)}-`;
+    return `本月 ${Object.keys(records).filter(k=>k.startsWith(prefix)).length} 天`;
+  }
+  function snippetOf(r){ return r?(r.event||r.feeling||r.dream||''):''; }
+
+  /* ---------------- View 1: Calendar ---------------- */
+  function renderCalendar(){
+    $('calMonthLabel').textContent=`${state.calYear}年${state.calMonth+1}月`;
+    const cells=monthGrid(state.calYear,state.calMonth);
+    $('calGrid').innerHTML=cells.map(d=>{
+      const k=keyOf(d),r=records[k],m=r?MOOD_MAP[r.mood]:null;
+      const outside=d.getMonth()!==state.calMonth;
+      const style=m?`style="--cell-color:${m.color}"`:'';
+      const snippet=snippetOf(r);
+      const marks=[r&&r.dream,r&&r.feeling,r&&r.event];
+      return `<button class="day-cell ${outside?'outside':''} ${k===TODAY_KEY?'today':''}"
+        data-date="${k}" data-mood="${m?m.key:''}" ${style} title="${k}${m?' · 等级 '+gradeStr(m.grade)+' · '+r.level+'/5':''}">
+        <div class="day-top"><span class="day-num">${d.getDate()}</span>${k===TODAY_KEY?'<span class="day-today">今天</span>':(m?`<span class="day-grade">${gradeStr(m.grade)}</span>`:'')}</div>
+        ${snippet?`<div class="day-snippet">${esc(snippet)}</div>`:'<div class="day-snippet" style="opacity:0">.</div>'}
+        <div class="day-marks">${marks.map(on=>`<i class="${on?'on':''}"></i>`).join('')}</div>
+        ${m?`<i class="cell-pattern" style="background-image:url('${PATTERN_URL[m.key]}')"></i>`:''}
+      </button>`;
+    }).join('');
+    renderLegend('calLegend','calMonthCount');
+    $('calMonthCount').textContent=monthCountStr(state.calYear,state.calMonth);
+  }
+
+  /* ---------------- View 2: Heatmap ---------------- */
+  function renderHeatmap(){
+    $('heatMonthLabel').textContent=`${state.heatYear}年${state.heatMonth+1}月`;
+    const cells=monthGrid(state.heatYear,state.heatMonth);
+    $('heatGrid').innerHTML=cells.map(d=>{
+      const k=keyOf(d),r=records[k],m=r?MOOD_MAP[r.mood]:null;
+      const outside=d.getMonth()!==state.heatMonth;
+      const style=m?`style="--cell-color:${m.color};--bar-color:${m.deep}"`:'';
+      return `<button class="heat-cell ${outside?'outside':''} ${k===TODAY_KEY?'today':''}"
+        data-heat-date="${k}" data-mood="${m?m.key:''}" ${style} title="${k}${m?' · 等级 '+gradeStr(m.grade)+' · '+r.level+'/5':''}">
+        <span class="heat-num">${d.getDate()}</span>
+        <div class="heat-bot">${m?`<span class="heat-grade">${gradeStr(m.grade)}</span><span class="heat-score">${r.level}</span>`:'<span></span>'}</div>
+        ${m?`<i class="heat-bar" style="width:${(r.level/5*100).toFixed(0)}%"></i>`:''}
+      </button>`;
+    }).join('');
+    renderLegend('heatLegend','heatMonthCount');
+    $('heatMonthCount').textContent=monthCountStr(state.heatYear,state.heatMonth);
+
+    $('yearLabel').textContent=`${state.viewYear}年`;
+    let html='';
+    for(let mo=0;mo<12;mo++){
+      const cellsY=monthGrid(state.viewYear,mo);
+      const prefix=`${state.viewYear}-${pad(mo+1)}-`;
+      const cnt=Object.keys(records).filter(k=>k.startsWith(prefix)).length;
+      html+=`<div class="mini-month"><div class="mini-title"><span>MONTH ${pad(mo+1)}</span><span>${cnt} 天</span></div><div class="mini-grid">`;
+      html+=WEEKDAYS_SHORT.map(w=>`<span class="mh">${w}</span>`).join('');
+      html+=cellsY.map(d=>{
+        const k=keyOf(d),r=records[k],m=r?MOOD_MAP[r.mood]:null;
+        const inMonth=d.getMonth()===mo;
+        const style=(m?`--cell-color:${m.color};`:'')+(inMonth?'':'opacity:.3;');
+        return `<button class="mini-cell" data-mini-date="${k}" data-mood="${m?m.key:''}" style="${style}" title="${k}${m?' · 等级 '+gradeStr(m.grade)+' · '+r.level+'/5':''}"></button>`;
+      }).join('');
+      html+=`</div></div>`;
+    }
+    $('yearGrid').innerHTML=html;
+  }
+
+  /* ---------------- View 3: Stats ---------------- */
+  function allSortedRecords(){ return Object.values(records).filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date)); }
+  function streakDays(){
+    const set=new Set(Object.keys(records)); let n=0; const d=new Date(today);
+    if(!set.has(keyOf(d))) d.setDate(d.getDate()-1);
+    while(set.has(keyOf(d))){ n++; d.setDate(d.getDate()-1); }
+    return n;
+  }
+  function renderStatCards(){
+    const list=allSortedRecords();
+    const avg=list.length?(list.reduce((s,r)=>s+r.level,0)/list.length).toFixed(1):'—';
+    const counts={}; list.forEach(r=>{ counts[r.mood]=(counts[r.mood]||0)+1; });
+    const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+    $('statCards').innerHTML=`
+      <div class="stat-card"><div class="stat-label">累计记录</div><div class="stat-value">${list.length}<small>天</small></div><div class="stat-foot">ACTIVE DAYS</div></div>
+      <div class="stat-card"><div class="stat-label">平均分值</div><div class="stat-value">${avg}<small>/ 5</small></div><div class="stat-foot">AVERAGE SCORE</div></div>
+      <div class="stat-card"><div class="stat-label">最多等级</div><div class="stat-value">${top?gradeStr(MOOD_MAP[top[0]].grade):'—'}<small>${top?'级':' / 5'}</small></div><div class="stat-foot">${top?`${top[1]} 天 · ${MOOD_MAP[top[0]].min} 分`:'NO DATA'}</div></div>
+      <div class="stat-card"><div class="stat-label">连续记录</div><div class="stat-value">${streakDays()}<small>天</small></div><div class="stat-foot">CURRENT STREAK</div></div>`;
+  }
+  function filteredRecords(){
+    const q=state.search.trim().toLowerCase();
+    return allSortedRecords().filter(r=>{
+      if(state.filterMood!=='all'&&r.mood!==state.filterMood) return false;
+      if(q){
+        const hay=[r.dream,r.feeling,r.event,(r.tags||[]).join(' '),r.date].join(' ').toLowerCase();
+        if(!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+  function renderFilters(){
+    let html=`<button class="filter-chip ${state.filterMood==='all'?'active':''}" data-filter="all">全部</button>`;
+    const counts={}; allSortedRecords().forEach(r=>{ counts[r.mood]=(counts[r.mood]||0)+1; });
+    html+=MOODS.map(m=>`
+      <button class="filter-chip ${state.filterMood===m.key?'active':''}" data-filter="${m.key}">
+        <img class="legend-img" src="${PATTERN_URL[m.key]}" alt="">${gradeStr(m.grade)} <span class="range">${m.min}分 · ${counts[m.key]||0}</span>
+      </button>`).join('');
+    html+=`<input class="search-input" id="searchInput" type="search" placeholder="搜索梦、感受、事件…" value="${esc(state.search)}">`;
+    $('filterBar').innerHTML=html;
+    $('searchInput').addEventListener('input',e=>{ state.search=e.target.value; renderEntryList(); });
+  }
+  function renderEntryList(){
+    const list=filteredRecords();
+    $('filterCount').textContent=`${list.length} 条`;
+    if(!list.length){ $('entryList').innerHTML=`<div class="empty">暂无记录</div>`; return; }
+    $('entryList').innerHTML=list.map(r=>{
+      const d=parseKey(r.date),m=MOOD_MAP[r.mood];
+      const tags=(Array.isArray(r.tags)?r.tags:[]).map(t=>`<span class="tag-mini">${esc(t)}</span>`).join('');
+      const lines=[
+        r.dream?`<div class="entry-line"><b>梦</b><span>${esc(r.dream)}</span></div>`:'',
+        r.feeling?`<div class="entry-line"><b>感受</b><span>${esc(r.feeling)}</span></div>`:'',
+        r.event?`<div class="entry-line"><b>事件</b><span>${esc(r.event)}</span></div>`:''
+      ].join('');
+      return `<div class="entry-card" style="--cell-color:${m.color}">
+        <div class="entry-rail"></div>
+        <div class="entry-main">
+          <div class="entry-head">
+            <span class="entry-date">${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}</span>
+            <span class="entry-week">${WEEKDAYS_CN[d.getDay()]}</span>
+            <span class="entry-grade">${gradeStr(m.grade)} 级</span>
+            <span class="entry-score">${r.level} / 5</span>
+          </div>
+          ${tags?`<div class="entry-tags">${tags}</div>`:''}
+          <div class="entry-fields">${lines||'<div class="entry-line"><b>备注</b><span>仅标记颜色，未填写文字</span></div>'}</div>
+        </div>
+        <div class="entry-actions">
+          <button class="mini-act" data-edit="${r.date}">编辑</button>
+          <button class="mini-act" data-del="${r.date}">删除</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function renderStats(){ renderStatCards(); renderFilters(); renderEntryList(); renderSummary(); }
+
+  /* ---------------- Summary ---------------- */
+  function periodRange(type,anchor){
+    const y=anchor.getFullYear(),m=anchor.getMonth(),d=anchor.getDate();
+    let start,end,label;
+    if(type==='week'){
+      const off=(anchor.getDay()+6)%7;
+      start=new Date(y,m,d-off); end=new Date(y,m,d-off+6);
+      label=`${start.getFullYear()}.${pad(start.getMonth()+1)}.${pad(start.getDate())} - ${end.getFullYear()}.${pad(end.getMonth()+1)}.${pad(end.getDate())}`;
+    }else if(type==='month'){
+      start=new Date(y,m,1); end=new Date(y,m+1,0); label=`${y}.${pad(m+1)}`;
+    }else if(type==='quarter'){
+      const q=Math.floor(m/3); start=new Date(y,q*3,1); end=new Date(y,q*3+3,0); label=`${y} Q${q+1}`;
+    }else{ start=new Date(y,0,1); end=new Date(y,11,31); label=`${y}`; }
+    return {start,end,label};
+  }
+  function shiftAnchor(type,anchor,dir){
+    const d=new Date(anchor);
+    if(type==='week') d.setDate(d.getDate()+dir*7);
+    else if(type==='month') d.setMonth(d.getMonth()+dir);
+    else if(type==='quarter') d.setMonth(d.getMonth()+dir*3);
+    else d.setFullYear(d.getFullYear()+dir);
+    return d;
+  }
+  function recordsInRange(range){
+    const a=keyOf(range.start),b=keyOf(range.end);
+    return allSortedRecords().filter(r=>r.date>=a&&r.date<=b).reverse();
+  }
+  function buildSummaryText(type,range,list){
+    const typeName={week:'周',month:'月',quarter:'季度',year:'年'}[type];
+    if(!list.length) return `${typeName}度记录 / ${range.label}\n记录天数：0\n\n该时间段暂无记录。`;
+    const avg=(list.reduce((s,r)=>s+r.level,0)/list.length).toFixed(1);
+    const counts={},tagCounts={};
+    list.forEach(r=>{
+      counts[r.mood]=(counts[r.mood]||0)+1;
+      (r.tags||[]).forEach(t=>tagCounts[t]=(tagCounts[t]||0)+1);
+    });
+    const dist=MOODS.map(m=>`${gradeStr(m.grade)}级 ${counts[m.key]||0}天`).join('  ');
+    const topTags=Object.entries(tagCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([t,n])=>`${t}(${n})`).join('、');
+    const lines=[];
+    lines.push(`牛记 ${typeName}度记录 / ${range.label}`);
+    lines.push(`记录天数：${list.length}    平均分：${avg} / 5`);
+    lines.push(`等级分布：${dist}`);
+    if(topTags) lines.push(`高频感受词：${topTags}`);
+    const sections=[
+      ['前一天做的梦','dream'],['每日心情 / 感受','feeling'],['发生的重要事件','event']
+    ];
+    sections.forEach(([title,field])=>{
+      const items=list.filter(r=>r[field]&&r[field].trim());
+      if(!items.length) return;
+      lines.push(''); lines.push(`【${title}】`);
+      items.slice(-5).forEach(r=>lines.push(`${r.date.slice(5)}  [${gradeStr(MOOD_MAP[r.mood].grade)}级 / ${r.level}分]  ${r[field].trim()}`));
+    });
+    return lines.join('\n');
+  }
+  function renderSummary(){
+    const range=periodRange(state.summaryType,state.summaryAnchor);
+    const list=recordsInRange(range);
+    $('sumRangeLabel').textContent=range.label;
+    const counts={}; list.forEach(r=>{ counts[r.mood]=(counts[r.mood]||0)+1; });
+    const total=list.length||1;
+    const bar=MOODS.map(m=>{
+      const n=counts[m.key]||0;
+      return n?`<div class="dist-seg" style="width:${(n/total*100).toFixed(2)}%;background:${m.color}" title="${gradeStr(m.grade)}级 ${n}天"></div>`:'';
+    }).join('');
+    const text=buildSummaryText(state.summaryType,range,list);
+    $('summaryBox').innerHTML=`
+      <div class="summary-head"><span class="summary-title">${range.label}</span><span class="panel-desc">${list.length} 天</span></div>
+      <div class="dist-bar">${bar||'<div style="width:100%;background:#E7E0CC"></div>'}</div>
+      <div class="legend" style="margin-top:0;border:none;padding:0">${MOODS.filter(m=>counts[m.key]).map(m=>`<span class="legend-item"><img class="legend-img" src="${PATTERN_URL[m.key]}" alt="">${gradeStr(m.grade)}级 ${counts[m.key]}天</span>`).join('')||'<span>暂无颜色</span>'}</div>
+      <div class="summary-text">${esc(text)}</div>
+      <div class="summary-actions">
+        <button class="px-btn" id="btnCopySummary">复制小结</button>
+        <button class="px-btn" id="btnDownloadSummary">下载 TXT</button>
+      </div>`;
+    $('btnCopySummary').addEventListener('click',()=>copyText(text).then(()=>toast('小结已复制')));
+    $('btnDownloadSummary').addEventListener('click',()=>{
+      downloadBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),`牛记_小结_${range.label}.txt`);
+      toast('小结已下载');
+    });
+  }
+
+  /* ---------------- Editor ---------------- */
+  function openEditor(dateKey){
+    const r=records[dateKey];
+    state.editor={
+      date:dateKey, mood:r?r.mood:state.brush, level:r?r.level:MOOD_MAP[state.brush].min,
+      tags:r&&Array.isArray(r.tags)?r.tags.slice():[],
+      dream:r?r.dream||'':'', feeling:r?r.feeling||'':'', event:r?r.event||'':'',
+      existed:!!r
+    };
+    state.autoColor=!r;
+    const d=parseKey(dateKey);
+    $('edDateTitle').textContent=fmtCN(d);
+    $('edDateSub').textContent=`${WEEKDAYS_CN[d.getDay()]} · ${dateKey===TODAY_KEY?'当日记录':'历史记录'}`;
+    $('edDream').value=state.editor.dream;
+    $('edFeeling').value=state.editor.feeling;
+    $('edEvent').value=state.editor.event;
+    $('edDelete').style.visibility=state.editor.existed?'visible':'hidden';
+    renderEditorControls();
+    $('editorMask').classList.add('open');
+  }
+  function renderEditorControls(){
+    const e=state.editor; if(!e) return;
+    $('edGrades').innerHTML=MOODS.map(m=>`
+      <button class="editor-grade ${e.mood===m.key?'active':''}" data-ed-grade="${m.key}" title="等级 ${gradeStr(m.grade)} · ${rangeLabel(m)}">
+        <img class="pattern-img" src="${PATTERN_URL[m.key]}" alt="">
+        <span class="nm">${gradeStr(m.grade)}</span><span class="rg">${m.min}分</span>
+      </button>`).join('');
+    let scores='';
+    for(let i=1;i<=5;i++) scores+=`<button class="score-btn ${e.level===i?'active':''}" data-ed-score="${i}">${i}</button>`;
+    $('edScores').innerHTML=scores;
+    $('edScoreVal').textContent=`${e.level} / 10`;
+    drawMilk(e.level);
+    $('edTags').innerHTML=TAGS.map(t=>`<button class="tag-btn ${e.tags.includes(t)?'active':''}" data-ed-tag="${t}">${t}</button>`).join('');
+    $('edTagCount').textContent=`${e.tags.length} / 5`;
+  }
+  function commitEditor(){
+    const e=state.editor; if(!e) return;
+    records[e.date]={
+      date:e.date, mood:e.mood, level:Number(e.level), tags:e.tags.slice(),
+      dream:$('edDream').value.trim(), feeling:$('edFeeling').value.trim(), event:$('edEvent').value.trim(),
+      updatedAt:new Date().toISOString()
+    };
+    state.brush=e.mood;
+    save(); closeModal('editorMask'); renderAll();
+    toast(`已保存 ${parseKey(e.date).getMonth()+1}月${parseKey(e.date).getDate()}日`);
+  }
+
+  /* ---------------- Share ---------------- */
+  function buildShareText(){
+    const scope=state.shareScope;
+    let list=allSortedRecords(),label='全部记录';
+    if(scope==='month'){ const r=periodRange('month',today); list=recordsInRange(r); label=`${r.label} 记录`; }
+    else if(scope==='week'){ const r=periodRange('week',today); list=recordsInRange(r); label=`${r.label} 记录`; }
+    else if(scope==='filtered'){ list=filteredRecords(); label='筛选记录'; }
+    list=list.slice().reverse();
+    if(!list.length) return `牛记 / ${label}\n记录天数：0\n\n暂无记录。`;
+    const avg=(list.reduce((s,r)=>s+r.level,0)/list.length).toFixed(1);
+    const lines=[`牛记 / ${label}`,`记录天数：${list.length}    平均分：${avg} / 5`,''];
+    list.slice(0,40).forEach(r=>{
+      const m=MOOD_MAP[r.mood];
+      lines.push(`${r.date.slice(5)}  ${gradeStr(m.grade)}级 / ${r.level}分`);
+      if(r.dream) lines.push(`  梦：${r.dream.trim()}`);
+      if(r.feeling) lines.push(`  感受：${r.feeling.trim()}`);
+      if(r.event) lines.push(`  事件：${r.event.trim()}`);
+      lines.push('');
+    });
+    if(list.length>40) lines.push(`…… 其余 ${list.length-40} 天略`);
+    lines.push('牛记 · 每日情绪档案');
+    return lines.join('\n');
+  }
+  function renderSharePreview(){ $('shareText').value=buildShareText(); }
+
+  function makeShareImage(){
+    const lines=$('shareText').value.split('\n');
+    const W=480,left=22,lineH=20,maxLines=22;
+    const shown=lines.slice(0,maxLines);
+    const H=Math.max(260,96+shown.length*lineH+44);
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const ctx=c.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    px(ctx,0,0,W,H,'#E6E0CD');
+    px(ctx,8,8,W-16,H-16,'#FFF9E8');
+    ctx.strokeStyle='#233035'; ctx.lineWidth=2; ctx.strokeRect(9,9,W-18,H-18);
+    px(ctx,8,8,W-16,20,'#233035');
+    ctx.fillStyle='#FFF9E8'; ctx.font='12px "Fusion Pixel 12px Monospaced Simplified Chinese",SimSun,monospace';
+    ctx.fillText('NIUJI.EXE / SHARE.TXT',18,22);
+    // cow face stamp
+    drawSprite(ctx,COW_FACE,W-44,36,1,PAL);
+    MOODS.forEach((m,i)=>{ px(ctx,left+i*20,36,16,10,m.color); px(ctx,left+i*20,36,16,1,'#233035'); px(ctx,left+i*20,45,16,1,'#233035'); });
+    ctx.fillStyle='#233035'; ctx.font='700 14px "Fusion Pixel 12px Monospaced Simplified Chinese",SimSun,monospace';
+    ctx.fillText('牛记',left,68);
+    let y=92;
+    ctx.font='11px "Fusion Pixel 12px Monospaced Simplified Chinese",SimSun,monospace';
+    shown.forEach(line=>{
+      ctx.fillStyle=line.startsWith('  ')?'#4C5A5E':(line.startsWith('牛记 /')?'#233035':'#4C5A5E');
+      ctx.fillText(fitLine(ctx,line,W-2*left),left,y); y+=lineH;
+    });
+    ctx.fillStyle='#7E8A89';
+    ctx.fillText('NIUJI ISLAND / LOCAL SAVE',left,H-22);
+    const a=document.createElement('a');
+    a.download=`牛记_分享卡片_${TODAY_KEY}.png`;
+    a.href=c.toDataURL('image/png'); a.click();
+    toast('像素卡片已下载');
+  }
+  function fitLine(ctx,line,maxW){
+    if(ctx.measureText(line).width<=maxW) return line;
+    let s=line;
+    while(s.length>1&&ctx.measureText(s+'…').width>maxW) s=s.slice(0,-1);
+    return s+'…';
+  }
+
+  /* ---------------- Global ---------------- */
+  function renderAll(){ renderPalette(); renderCalendar(); renderHeatmap(); renderStats(); updateBanner(); updateDosBar(); }
+  function setView(v){
+    state.view=v;
+    document.querySelectorAll('#mainNav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+    document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function closeModal(id){ $(id).classList.remove('open'); }
+
+  /* ---------------- Events ---------------- */
+  function bind(){
+    $('mainNav').addEventListener('click',e=>{
+      const b=e.target.closest('button[data-view]'); if(b) setView(b.dataset.view);
+    });
+    $('btnToday').addEventListener('click',()=>{
+      state.calYear=today.getFullYear(); state.calMonth=today.getMonth();
+      state.heatYear=today.getFullYear(); state.heatMonth=today.getMonth();
+      setView('calendar'); renderAll(); toast('已回到今天');
+    });
+    $('btnCrt').addEventListener('click',()=>{
+      const off=document.body.classList.toggle('crt-off');
+      localStorage.setItem(CRT_KEY,off?'off':'on');
+      updateDosBar(); toast(off?'扫描线已关闭':'扫描线已开启');
+    });
+    $('btnSettings').addEventListener('click',()=>$('settingsMask').classList.add('open'));
+
+    $('palette').addEventListener('click',e=>{
+      const b=e.target.closest('[data-brush]'); if(!b) return;
+      state.brush=b.dataset.brush; renderPalette();
+      toast(`已选等级 ${gradeStr(MOOD_MAP[state.brush].grade)} · ${MOOD_MAP[state.brush].min}-${MOOD_MAP[state.brush].max} 分`);
+    });
+    $('modeSwitch').addEventListener('click',e=>{
+      const b=e.target.closest('[data-mode]'); if(!b) return;
+      state.mode=b.dataset.mode;
+      $('modeSwitch').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+      const m=MOOD_MAP[state.brush];
+      $('modeHint').textContent=state.mode==='paint'
+        ? `当前等级 ${gradeStr(m.grade)}（${m.min} 分）· 点选日期直接标记，保留已有文字`
+        : '点选日期，打开当日记录';
+    });
+
+    document.addEventListener('click',e=>{
+      const nav=e.target.closest('[data-cal-nav]');
+      if(nav){ const d=new Date(state.calYear,state.calMonth+Number(nav.dataset.calNav),1); state.calYear=d.getFullYear(); state.calMonth=d.getMonth(); renderCalendar(); return; }
+      const hnav=e.target.closest('[data-heat-nav]');
+      if(hnav){ const d=new Date(state.heatYear,state.heatMonth+Number(hnav.dataset.heatNav),1); state.heatYear=d.getFullYear(); state.heatMonth=d.getMonth(); renderHeatmap(); return; }
+      const ynav=e.target.closest('[data-year-nav]');
+      if(ynav){ state.viewYear+=Number(ynav.dataset.yearNav); renderHeatmap(); return; }
+      const close=e.target.closest('[data-close]');
+      if(close){ closeModal(close.dataset.close); return; }
+      if(e.target.classList.contains('modal-mask')) closeModal(e.target.id);
+    });
+
+    $('calGrid').addEventListener('click',e=>{
+      const cell=e.target.closest('[data-date]'); if(!cell) return;
+      const k=cell.dataset.date;
+      if(cell.classList.contains('outside')){ const d=parseKey(k); state.calYear=d.getFullYear(); state.calMonth=d.getMonth(); renderCalendar(); }
+      if(state.mode==='paint'){
+        const m=MOOD_MAP[state.brush],old=records[k]||{};
+        records[k]={...old,date:k,mood:m.key,level:old.level||m.min,
+          tags:Array.isArray(old.tags)?old.tags:[],dream:old.dream||'',feeling:old.feeling||'',event:old.event||'',
+          updatedAt:new Date().toISOString()};
+        delete records[k].demo;
+        save(); renderAll(); toast(`${k.slice(5)} 已标记等级 ${gradeStr(m.grade)}`);
+      }else{ openEditor(k); }
+    });
+    $('heatGrid').addEventListener('click',e=>{
+      const c=e.target.closest('[data-heat-date]'); if(!c) return;
+      const k=c.dataset.heatDate;
+      if(c.classList.contains('outside')){ const d=parseKey(k); state.heatYear=d.getFullYear(); state.heatMonth=d.getMonth(); renderHeatmap(); }
+      openEditor(k);
+    });
+    $('yearGrid').addEventListener('click',e=>{
+      const c=e.target.closest('[data-mini-date]'); if(!c) return;
+      const k=c.dataset.miniDate,d=parseKey(k);
+      state.heatYear=d.getFullYear(); state.heatMonth=d.getMonth();
+      renderHeatmap(); openEditor(k);
+    });
+
+    $('filterBar').addEventListener('click',e=>{
+      const b=e.target.closest('[data-filter]'); if(!b) return;
+      state.filterMood=b.dataset.filter; renderFilters(); renderEntryList();
+    });
+    $('entryList').addEventListener('click',e=>{
+      const ed=e.target.closest('[data-edit]'); if(ed){ openEditor(ed.dataset.edit); return; }
+      const del=e.target.closest('[data-del]');
+      if(del){ const k=del.dataset.del;
+        if(confirm(`确定删除 ${k} 的记录吗？`)){ delete records[k]; save(); renderAll(); toast('已删除'); }
+      }
+    });
+
+    $('edGrades').addEventListener('click',e=>{
+      const b=e.target.closest('[data-ed-grade]'); if(!b) return;
+      const m=MOOD_MAP[b.dataset.edGrade];
+      state.editor.mood=m.key;
+      if(state.autoColor) state.editor.level=m.min;
+      renderEditorControls();
+    });
+    $('edScores').addEventListener('click',e=>{
+      const b=e.target.closest('[data-ed-score]'); if(!b) return;
+      const lv=Number(b.dataset.edScore);
+      state.editor.level=lv;
+      if(state.autoColor) state.editor.mood=moodForLevel(lv).key;
+      renderEditorControls();
+    });
+    $('edTags').addEventListener('click',e=>{
+      const b=e.target.closest('[data-ed-tag]'); if(!b) return;
+      const t=b.dataset.edTag,arr=state.editor.tags,idx=arr.indexOf(t);
+      if(idx>=0) arr.splice(idx,1);
+      else if(arr.length>=5){ toast('最多 5 项'); return; }
+      else arr.push(t);
+      renderEditorControls();
+    });
+    $('edConfirm').addEventListener('click',commitEditor);
+    $('edDelete').addEventListener('click',()=>{
+      const k=state.editor.date;
+      if(confirm(`确定删除 ${k} 的记录吗？`)){ delete records[k]; save(); closeModal('editorMask'); renderAll(); toast('已删除'); }
+    });
+
+    $('periodTypes').addEventListener('click',e=>{
+      const b=e.target.closest('[data-type]'); if(!b) return;
+      state.summaryType=b.dataset.type; state.summaryAnchor=new Date(today);
+      $('periodTypes').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+      renderSummary();
+    });
+    $('sumPrev').addEventListener('click',()=>{ state.summaryAnchor=shiftAnchor(state.summaryType,state.summaryAnchor,-1); renderSummary(); });
+    $('sumNext').addEventListener('click',()=>{ state.summaryAnchor=shiftAnchor(state.summaryType,state.summaryAnchor,1); renderSummary(); });
+    $('sumNow').addEventListener('click',()=>{ state.summaryAnchor=new Date(today); renderSummary(); });
+    $('btnFocusSummary').addEventListener('click',()=>$('summaryPanel').scrollIntoView({behavior:'smooth',block:'start'}));
+
+    $('btnShare').addEventListener('click',()=>{ renderSharePreview(); $('shareMask').classList.add('open'); });
+    $('shareScopes').addEventListener('click',e=>{
+      const b=e.target.closest('[data-scope]'); if(!b) return;
+      state.shareScope=b.dataset.scope;
+      $('shareScopes').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+      renderSharePreview();
+    });
+    $('btnCopyShare').addEventListener('click',()=>copyText($('shareText').value).then(()=>toast('分享文本已复制')));
+    $('btnShareImage').addEventListener('click',makeShareImage);
+    if(navigator.share){
+      $('btnNativeShare').style.display='inline-flex';
+      $('btnNativeShare').addEventListener('click',()=>{
+        navigator.share({title:'牛记 · 每日情绪档案',text:$('shareText').value}).catch(()=>{});
+      });
+    }
+
+    $('btnClearDemo').addEventListener('click',()=>{
+      Object.keys(records).forEach(k=>{ if(records[k]&&records[k].demo) delete records[k]; });
+      save(); renderAll(); toast('示例已清空');
+    });
+    $('btnLoadDemo').addEventListener('click',()=>{
+      if(hasDemo()||Object.keys(records).length){ toast('已有记录，暂不覆盖'); return; }
+      seedDemo(); renderAll(); closeModal('settingsMask'); toast('示例已加载');
+    });
+    $('btnExport').addEventListener('click',()=>{
+      downloadBlob(new Blob([JSON.stringify({records,version:4,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}),`牛记备份_${TODAY_KEY}.json`);
+      toast('备份已导出');
+    });
+    $('btnImport').addEventListener('click',()=>$('importFile').click());
+    $('importFile').addEventListener('change',e=>{
+      const f=e.target.files[0]; if(!f) return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try{
+          const obj=JSON.parse(reader.result);
+          const incoming=normalize(obj.records||obj,!(obj&&obj.version>=4));
+          const n=Object.keys(incoming).length;
+          if(!n) throw new Error('empty');
+          Object.assign(records,incoming);
+          save(); renderAll(); closeModal('settingsMask'); toast(`已导入 ${n} 条记录`);
+        }catch(err){ toast('导入失败：文件格式不正确'); }
+        e.target.value='';
+      };
+      reader.readAsText(f,'utf-8');
+    });
+    $('btnClearAll').addEventListener('click',()=>{
+      if(!confirm('确定清空全部记录吗？此操作不可撤销。')) return;
+      records={}; localStorage.removeItem(STORE_KEY); save(); renderAll(); closeModal('settingsMask'); toast('记录已清空');
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape') document.querySelectorAll('.modal-mask.open').forEach(m=>m.classList.remove('open'));
+    });
+  }
+
+  /* ---------------- Init ---------------- */
+  MOODS.forEach(m=>{ PATTERN_URL[m.key]=patternDataURL(m); });
+  drawSprite($('sealCanvas').getContext('2d'),COW_FACE,0,0,1,PAL);
+  let sceneFrame=0;
+  drawScene(sceneFrame);
+  setInterval(()=>{ sceneFrame=1-sceneFrame; drawScene(sceneFrame); },700);
+  load(); bind(); renderAll();
+})();
+</script>
+</body>
+</html>
